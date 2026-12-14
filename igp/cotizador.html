@@ -58,6 +58,10 @@ body{font-family:'DM Sans',sans-serif;background:#ebebeb;color:var(--text);min-h
 .qbtn{width:24px;height:24px;border-radius:50%;border:1px solid var(--bd);background:white;cursor:pointer;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center;color:var(--bk);font-family:inherit}
 .qbtn:hover{background:var(--gray)}
 .qnum{font-size:13px;font-weight:700;min-width:20px;text-align:center}
+.qin{width:56px;padding:4px 6px;border:1px solid var(--bd);border-radius:6px;font-size:13px;font-weight:700;text-align:center;font-family:inherit;outline:none;background:white}
+.qin:focus{border-color:var(--or)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--bk);color:white;padding:10px 18px;border-radius:8px;font-size:12px;font-weight:600;z-index:10000;box-shadow:0 4px 16px rgba(0,0,0,.3)}
+.toast.err{background:#c0392b}
 .ntog{font-size:11px;color:var(--or);cursor:pointer;margin-left:auto;text-decoration:underline}
 .ni{width:100%;margin-top:6px;padding:5px 8px;border:1px solid var(--bd);border-radius:5px;font-size:11px;font-family:inherit;outline:none;resize:none}
 .ni:focus{border-color:var(--or)}
@@ -65,7 +69,7 @@ body{font-family:'DM Sans',sans-serif;background:#ebebeb;color:var(--text);min-h
 .obox.on{border-color:var(--or);background:var(--orl)}
 .otop{display:flex;align-items:center;gap:8px}
 .oitems{margin-top:8px;display:flex;flex-direction:column;gap:6px}
-.oitem{display:grid;grid-template-columns:1fr 100px 28px;gap:6px;align-items:center}
+.oitem{display:grid;grid-template-columns:1fr 52px 100px 28px;gap:6px;align-items:center}
 .oitem input{padding:6px 9px;border:1px solid var(--bd);border-radius:5px;font-size:12px;font-family:inherit;outline:none;background:white;width:100%}
 .oitem input:focus{border-color:var(--or)}
 .oadd{width:100%;margin-top:6px;padding:7px;background:transparent;border:1px dashed var(--bd);border-radius:5px;font-size:12px;color:var(--mu);cursor:pointer;font-family:inherit;transition:all .15s}
@@ -242,7 +246,7 @@ function gpr(p,qty){var q=qty||1;if(pt==="M")return p.m;if(q>=4)return p.m;retur
 function getTotal(){
   var t=0;
   for(var i=0;i<PRODS.length;i++){var p=PRODS[i];if(cart[p.id]){var q=cart[p.id].qty||1;t+=gpr(p,q)*q;}}
-  for(var j=0;j<otroItems.length;j++){if(otroItems[j].price>0)t+=otroItems[j].price;}
+  for(var j=0;j<otroItems.length;j++){if(otroItems[j].price>0)t+=otroItems[j].price*(otroItems[j].qty||1);}
   return t;
 }
 function chkSVG(){return '<svg class="pm" width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2 5l2.5 2.5L8 3" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';}
@@ -308,7 +312,7 @@ function renderProds(){
     h+='<div class="ppr"><div class="ppr-m">'+clp(pr)+mBadge+'</div><div class="ppr-a">'+al+"</div></div></div>";
     if(ic){
       h+='<div class="pqrow"><span class="pqlbl">Cantidad:</span>';
-      h+='<div class="qctrl"><button class="qbtn" onclick="chgQty(\''+p.id+'\',-1)">&minus;</button><span class="qnum">'+qty+'</span><button class="qbtn" onclick="chgQty(\''+p.id+'\',1)">+</button></div>';
+      h+='<div class="qctrl"><button class="qbtn" onclick="chgQty(\''+p.id+'\',-1)">&minus;</button><input class="qin" type="number" min="1" step="1" value="'+qty+'" onchange="setQty(\''+p.id+'\',this.value)" onfocus="this.select()"><button class="qbtn" onclick="chgQty(\''+p.id+'\',1)">+</button></div>';
       h+='<span class="ntog" onclick="togNote(\''+p.id+'\')">'+(sn?"Ocultar nota":"+ Nota")+"</span></div>";
       if(sn)h+='<textarea class="ni" rows="2" placeholder="Nota opcional..." oninput="setNote(\''+p.id+'\',this.value)">'+note+"</textarea>";
     }
@@ -328,7 +332,8 @@ function renderProds(){
       var oItem=otroItems[oi];
       h+='<div class="oitem">';
       h+='<input type="text" value="'+oItem.name.replace(/"/g,"&quot;")+'" placeholder="Nombre del item" oninput="setOtroName('+oi+',this.value)">';
-      h+='<input type="text" value="'+(oItem.price>0?"$ "+oItem.price.toLocaleString("es-CL"):"")+'" placeholder="$ valor" oninput="setOtroPrice('+oi+',this.value)">';
+      h+='<input type="number" min="1" step="1" value="'+(oItem.qty||1)+'" title="Cantidad" onchange="setOtroQty('+oi+',this.value)" onfocus="this.select()">';
+      h+='<input type="text" value="'+(oItem.price>0?"$ "+oItem.price.toLocaleString("es-CL"):"")+'" placeholder="$ valor c/u" oninput="setOtroPrice('+oi+',this.value)">';
       h+='<button class="odel" onclick="delOtroItem('+oi+')" title="Eliminar">&#10005;</button>';
       h+="</div>";
     }
@@ -341,9 +346,12 @@ function renderProds(){
 
 function toggleP(id){if(cart[id]){delete cart[id];}else{cart[id]={qty:1,note:"",showNote:false};}renderProds();render();}
 function chgQty(id,d){if(!cart[id])return;cart[id].qty=Math.max(1,(cart[id].qty||1)+d);renderProds();render();}
+function parseQty(v){var n=parseInt(String(v).replace(/[^0-9]/g,""),10);return n>0?Math.min(n,9999):1;}
+function setQty(id,v){if(!cart[id])return;cart[id].qty=parseQty(v);renderProds();render();}
+function setOtroQty(i,v){if(otroItems[i]===undefined)return;otroItems[i].qty=parseQty(v);renderProds();render();}
 function togNote(id){if(!cart[id])return;cart[id].showNote=!cart[id].showNote;renderProds();}
 function setNote(id,v){if(!cart[id])return;cart[id].note=v;render();}
-function addOtroItem(){otroItems.push({name:"",price:0});renderProds();render();}
+function addOtroItem(){otroItems.push({name:"",price:0,qty:1});renderProds();render();}
 function delOtroItem(i){otroItems.splice(i,1);renderProds();render();}
 function setOtroName(i,v){if(otroItems[i]!==undefined)otroItems[i].name=v;render();}
 function setOtroPrice(i,val){var r=val.replace(/[^0-9]/g,"");if(otroItems[i]!==undefined)otroItems[i].price=r?parseInt(r,10):0;render();}
@@ -372,7 +380,8 @@ function buildRows(){
   for(var oi=0;oi<otroItems.length;oi++){
     var oIt=otroItems[oi];if(!oIt.price)continue;
     var oN=oIt.name||"Item personalizado";
-    rows+='<tr><td style="text-align:center;color:#888">1</td><td><div class="qs-in">'+oN+"</div></td><td>"+clp(oIt.price)+"</td><td>"+clp(oIt.price)+"</td></tr>";
+    var oq=oIt.qty||1;
+    rows+='<tr><td style="text-align:center;color:#888">'+oq+'</td><td><div class="qs-in">'+oN+"</div></td><td>"+clp(oIt.price)+"</td><td>"+clp(oIt.price*oq)+"</td></tr>";
   }
   if(!rows)rows='<tr><td colspan="4" style="text-align:center;color:#bbb;padding:16px">Selecciona al menos un producto</td></tr>';
   return rows;
@@ -427,13 +436,15 @@ function buildPDFRows(){
   for(var oi=0;oi<otroItems.length;oi++){
     var oIt=otroItems[oi];if(!oIt.price)continue;
     var oN=oIt.name||"Item personalizado";
-    rows+='<tr><td style="text-align:center;color:#888">1</td><td><strong>'+oN+'</strong></td><td>'+clp(oIt.price)+'</td><td style="text-align:right;font-weight:800">'+clp(oIt.price)+"</td></tr>";
+    var oq=oIt.qty||1;
+    rows+='<tr><td style="text-align:center;color:#888">'+oq+'</td><td><strong>'+oN+'</strong></td><td>'+clp(oIt.price)+'</td><td style="text-align:right;font-weight:800">'+clp(oIt.price*oq)+"</td></tr>";
   }
   return rows;
 }
 
+function exigirNombre(){var e=document.getElementById("fN");if(e)e.focus();toast("Ingresa el nombre del cliente.",true);}
 function exportPDF(){
-  var nb=gv("fN");if(!nb){alert("Ingresa el nombre del cliente.");return;}
+  var nb=gv("fN");if(!nb){exigirNombre();return;}
   saveH();
   var nr=gv("fNr")||"--",rut=gv("fR")||"--",tel=gv("fT")||"--",em=gv("fE")||"--";
   var date=new Date().toLocaleDateString("es-CL"),tot=getTotal();
@@ -485,6 +496,15 @@ function exportPDF(){
     +'<em>Favor enviar comprobante al correo o WhatsApp del ejecutivo.</em></div>'
     +'<div class="ft"><span>Cotizacion valida por 7 dias desde su emision.</span><span>Gracias por su preferencia.</span></div>'
     +"</div>";
+  // Dentro de la app, el PDF lo genera y guarda la ventana principal (window.print() no
+  // sirve en Electron): se le manda el documento y ella pregunta donde guardarlo.
+  if(window.parent&&window.parent!==window){
+    var docApp='<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Cotizacion IGP - '+nb+'</title>'
+      +'<style>'+css+'</style></head><body>'+pg+'</body></html>';
+    window.parent.postMessage({type:"igp-exportar-pdf",html:docApp,nombre:"Cotizacion IGP "+(nr==="--"?"":nr+" ")+"- "+nb+".pdf"},"*");
+    toast("Generando PDF…");
+    return;
+  }
   var w=window.open("","_blank");
   w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8">'
     +'<link rel="preconnect" href="https://fonts.googleapis.com">'
@@ -498,9 +518,24 @@ function exportPDF(){
   w.document.close();
 }
 
+function toast(msg,esError){
+  var t=document.getElementById("toast");if(t)t.remove();
+  t=document.createElement("div");t.id="toast";t.className="toast"+(esError?" err":"");t.textContent=msg;
+  document.body.appendChild(t);
+  setTimeout(function(){var x=document.getElementById("toast");if(x)x.remove();},esError?6000:3500);
+}
+window.addEventListener("message",function(e){
+  var d=e.data;if(!d||d.type!=="igp-pdf-resultado")return;
+  // Tras el diálogo de guardar, Electron deja la ventana sin foco de teclado
+  try{window.focus();}catch(_){}
+  if(d.ok)toast("PDF guardado"+(d.path?": "+d.path:""));
+  else if(d.canceled)toast("Guardado cancelado");
+  else toast("No se pudo guardar el PDF: "+(d.error||"error desconocido"),true);
+});
+
 function sendMail(){
-  var nb=gv("fN");if(!nb){alert("Ingresa el nombre del cliente.");return;}
-  if(!seller){alert("Selecciona un vendedor.");return;}
+  var nb=gv("fN");if(!nb){exigirNombre();return;}
+  if(!seller){toast("Selecciona un vendedor.",true);return;}
   var nr=gv("fNr")||"S/N";
   var sub="Cotizacion IGP N"+nr+" - "+nb;
   var body="Estimado/a "+nb+",%0D%0A%0D%0AAdjunto la cotizacion N"+nr+".%0D%0ATipo de precio: "+(pt==="D"?"Detalle c/IVA":"Mayorista c/IVA")+"%0D%0ATotal: "+clp(getTotal())+"%0D%0A%0D%0ACotizacion valida por 7 dias.%0D%0A%0D%0ASaludos,%0D%0A"+seller.name+"%0D%0A"+seller.phone+"%0D%0A"+seller.email;
